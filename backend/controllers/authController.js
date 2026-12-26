@@ -5,7 +5,11 @@ const { VALID_ROLES, isValidEmail, parsePositiveInt } = require('../utils/valida
 
 async function register(req, res, next) {
   try {
+    if (process.env.NODE_ENV === 'production') {
+      return sendError(res, 403, 'REGISTRATION_DISABLED', 'Registration is disabled on the hosted demo. Use an assigned account.');
+    }
     const { name, email, password, role, canteen_id, centre_id } = req.body || {};
+    if (role === 'admin') return sendError(res,403,'FORBIDDEN','Administrator registration is not public.');
     const fields = {};
 
     if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 100) {
@@ -16,8 +20,8 @@ async function register(req, res, next) {
       fields.email = 'Please provide a valid email address.';
     }
 
-    if (typeof password !== 'string' || password.length < 8) {
-      fields.password = 'Password must be at least 8 characters.';
+    if (typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) {
+      fields.password = 'Password must be at least 8 characters and at most 72 bytes.';
     }
 
     if (!VALID_ROLES.includes(role)) {
@@ -81,7 +85,7 @@ async function login(req, res, next) {
     if (!isValidEmail(email)) {
       fields.email = 'Please enter a valid email address.';
     }
-    if (typeof password !== 'string' || password.length === 0) {
+    if (typeof password !== 'string' || password.length === 0 || Buffer.byteLength(password)>72) {
       fields.password = 'Password is required.';
     }
 
@@ -108,7 +112,9 @@ async function login(req, res, next) {
       );
     }
 
+    await new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
     req.session.userId = user.user_id;
+    await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
 
     return sendSuccess(res, {
       user_id: user.user_id,
@@ -131,7 +137,7 @@ function logout(req, res) {
     if (err) {
       return sendError(res, 500, 'SERVER_ERROR', 'Could not clear session.');
     }
-    res.clearCookie('connect.sid');
+    res.clearCookie('connect.sid', {httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production'});
     return sendSuccess(res, { message: 'Logged out.' });
   });
 }
@@ -143,6 +149,7 @@ function me(req, res) {
 
 function options(req, res, next) {
   try {
+    if (process.env.NODE_ENV === 'production') return sendSuccess(res,{registration_open:false,canteens:[],centres:[]});
     const canteens = db.listCanteens().map(({ canteen_id, canteen_name, location }) => ({
       canteen_id,
       canteen_name,
@@ -153,7 +160,7 @@ function options(req, res, next) {
       centre_name,
       location,
     }));
-    return sendSuccess(res, { canteens, centres });
+    return sendSuccess(res, { registration_open:true, canteens, centres });
   } catch (err) {
     return next(err);
   }

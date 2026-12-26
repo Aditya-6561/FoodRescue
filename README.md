@@ -95,7 +95,7 @@ npm ci
 npm start
 ```
 
-The server will listen on `http://localhost:3000` by default. Open that URL in your browser. Six local demo accounts can be seeded by setting a local demo password (see below). Do not deploy publicly with demo authentication enabled. Set `PORT` to change it:
+The server will listen on `http://localhost:3000` by default. Open that URL in your browser. Six local demo accounts can be seeded by setting a local demo password (see below). For a hosted demo, follow the deployment instructions below. Set `PORT` to change it:
 
 ```bash
 PORT=4000 npm start
@@ -140,7 +140,29 @@ All newly created demo accounts share this locally configured password. No passw
 
 **Demo walkthrough:** Submit 75 kg of food with a 0.25 kg portion and a valid future declared deadline as the canteen user. On a fresh database, Annapurna receives 200 meals and Hope receives 100. Accept each allocation using the corresponding centre accounts, then use the collection staff account to mark each pickup Scheduled, Collected, and Completed. Finally, sign in as admin to see the impact dashboard.
 
-When the local demo password is provided, accounts are inserted on startup only if their email does not already exist. They are hashed and are not overwritten on restart. Set `DEMO_ACCOUNTS=0` or `NODE_ENV=production` to skip demo account creation; this does not remove previously seeded accounts. Use only for local demonstrations. A public deployment requires hardened registration, authentication and sessions.
+When the local demo password is provided, accounts are inserted on startup only if their email does not already exist. They are hashed and are not overwritten on restart. Set `DEMO_ACCOUNTS=0` to skip non-administrator demo accounts; this does not remove previously seeded accounts. Hosted configuration requires a dedicated administrator secret and a different optional demo password.
+
+## Deploy on Render (single-instance demonstration)
+
+1. Create a **Web Service** at https://dashboard.render.com/ and connect `Aditya-6561/FoodRescue`, branch `main`.
+2. Select **Node** as runtime, leave Root Directory empty, use build command `npm ci`, start command `npm start`, and health check path `/health`.
+3. Add the environment variables below in Render's private environment settings. Generate independent random secrets; never add passwords to GitHub or share the admin secret publicly.
+
+| Variable | Value |
+|---|---|
+| `NODE_ENV` | `production` |
+| `NODE_VERSION` | `24.24.0` (tested locally) |
+| `SESSION_SECRET` | Random string, at least 32 characters |
+| `FOODRESCUE_ADMIN_PASSWORD` | Separate strong password, at least 16 characters and at most 72 bytes |
+| `FOODRESCUE_DEMO_PASSWORD` | Optional strong password for the five non-admin demo accounts, distinct from the admin password, at least 16 characters and at most 72 bytes |
+
+4. Select Singapore or the closest supported region and the Free instance for a temporary demo, or a paid instance with persistent disk for long-term storage. On a paid instance you can mount a disk at `/var/data` and set `DB_PATH=/var/data/foodrescue.sqlite`. Leave DB_PATH unset on free.
+5. Deploy. Open the generated Render URL. The first start initializes SQLite with sample canteens, centres and the configured accounts. The sign-in page hides registration in hosted mode. Use the account emails in the table above with the corresponding private password.
+6. Render's free filesystem is ephemeral: database records and sessions can be lost on restart or redeploy. Demo users are recreated from private environment settings on a new database. Seeded accounts are not overwritten when the environment password changes on an already initialized persistent database. Use a fresh database for a public demo; do not copy a local database with known demo credentials.
+
+The hosted server refuses to start without a strong session secret and administrator password. Its secure HTTPS session cookies, SQLite-backed session store, session rotation, registration restriction and basic login rate limiting have automated tests. Rate limiting is per instance; this is not a hardened public multi-user production service. Keep data fictional and evaluator access private.
+
+Run all integration tests: `npm exec -- node --test test/redistribution.test.js test/hosted.test.js` or `node --test test/redistribution.test.js test/hosted.test.js`.
 
 ## FoodRescue upgrade
 
@@ -265,10 +287,10 @@ The system makes surplus food visible and measurable. Recording weights, estimat
 
 This is an academic project, not a production system. The automated redistribution API integration test passes; live browser rendering and external routing should be verified during the demonstration. Known limitations:
 
-- Session storage is in memory, so sessions are lost when the server restarts.
+- Local development uses memory sessions; hosted mode uses SQLite session storage, so sessions survive restarts only if the database is on persistent storage.
 - Notifications are dashboard-based only.
 - Distance matching depends on canteens and centres having valid coordinates.
-- The public registration flow allows all four roles for demonstration. A production deployment would restrict privileged role creation to administrators.
+- Public administrator registration is disabled; hosted mode disables all registration. Hosted demo passwords should be shared only with authorized evaluators. This is a single-instance demo, not a production-grade multi-tenant service.
 - SQLite and a single Node.js process are appropriate for the course demonstration, not for high-concurrency production use.
 
 ## License

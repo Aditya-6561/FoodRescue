@@ -57,32 +57,40 @@ function initDatabase(dbPath = process.env.DB_PATH || DEFAULT_DB_PATH) {
   // Verify database connectivity
   db.prepare('SELECT 1 AS ok').get();
 
-  // Local classroom/demo accounts only, with explicit opt-in password.
-  // Do not create them in production or if no demo password is configured.
-  // Existing accounts, passwords and assignments are never overwritten.
+  // Hosted accounts are opt-in via private environment variables only.
+  const production = process.env.NODE_ENV === 'production';
   const demoPassword = process.env.FOODRESCUE_DEMO_PASSWORD;
-  if (process.env.NODE_ENV !== 'production' && process.env.DEMO_ACCOUNTS !== '0' && demoPassword) {
-    if (demoPassword.length < 8) throw new Error('FOODRESCUE_DEMO_PASSWORD must be at least 8 characters.');
-    const accounts = [
-      {name:'System Administrator', email:'admin@foodwaste.local', role:'admin'},
+  const adminPassword = production ? process.env.FOODRESCUE_ADMIN_PASSWORD : (process.env.FOODRESCUE_ADMIN_PASSWORD || demoPassword);
+  if (production) {
+    if (!adminPassword || adminPassword.length < 16 || Buffer.byteLength(adminPassword) > 72) {
+      throw new Error('Set a unique FOODRESCUE_ADMIN_PASSWORD (16–72 bytes) before deployment.');
+    }
+    if (demoPassword && (demoPassword.length < 16 || Buffer.byteLength(demoPassword) > 72 || demoPassword === adminPassword)) {
+      throw new Error('Hosted demo password must be 16–72 bytes and different from the administrator password.');
+    }
+  }
+  const accounts = [
+    ...(adminPassword ? [{name:'System Administrator', email:'admin@foodwaste.local', role:'admin', password:adminPassword}] : []),
+    ...(demoPassword && process.env.DEMO_ACCOUNTS !== '0' ? [
       {name:'Main Canteen Staff', email:'canteen@foodrescue.local', role:'canteen_staff', canteen:1},
       {name:'Annapurna Centre Staff', email:'centre@foodrescue.local', role:'centre', centre:1},
       {name:'Hope Foundation Staff', email:'centre2@foodrescue.local', role:'centre', centre:2},
       {name:'Sneha Food Bank Staff', email:'centre3@foodrescue.local', role:'centre', centre:3},
       {name:'Collection Staff', email:'collection@foodrescue.local', role:'collection_staff'},
-    ];
-    const exists = db.prepare('SELECT user_id FROM users WHERE email = ?');
-    const insert = db.prepare(`INSERT INTO users (name, email, password_hash, role, canteen_id, centre_id, is_active, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`);
-    db.transaction(() => {
-      for (const account of accounts) {
-        if (exists.get(account.email)) continue;
-        const hash = bcrypt.hashSync(demoPassword, 10);
-        const ts = nowIso();
-        insert.run(account.name, account.email, hash, account.role, account.canteen ?? null, account.centre ?? null, ts, ts);
-      }
-    })();
-  }
+    ].map(account => ({...account, password:demoPassword})) : []),
+  ];
+  const exists = db.prepare('SELECT user_id FROM users WHERE email = ?');
+  const insert = db.prepare(`INSERT INTO users (name, email, password_hash, role, canteen_id, centre_id, is_active, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`);
+  db.transaction(() => {
+    for (const account of accounts) {
+      if (exists.get(account.email)) continue;
+      if (account.password.length < 8 || Buffer.byteLength(account.password) > 72) throw new Error('Account password must be 8–72 bytes.');
+      const hash = bcrypt.hashSync(account.password, 10);
+      const ts = nowIso();
+      insert.run(account.name, account.email, hash, account.role, account.canteen ?? null, account.centre ?? null, ts, ts);
+    }
+  })();
 
   return db;
 }

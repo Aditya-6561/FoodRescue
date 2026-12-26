@@ -171,6 +171,8 @@ async function initLoginPage() {
   async function loadOptions() {
     try {
       const data = await apiFetch('/auth/options');
+      regTab.classList.toggle('hidden', !data.registration_open);
+      if (!data.registration_open) return;
       const canteenSelect = document.getElementById('reg-canteen');
       const centreSelect = document.getElementById('reg-centre');
 

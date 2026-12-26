@@ -97,3 +97,11 @@ VALUES
   (2, 'Hope Foundation Kitchen', 'Hebbal, Bengaluru', 13.0358, 77.5970, 150, '+91-80-0000-0002'),
   (3, 'Sneha Food Bank', 'Rajajinagar, Bengaluru', 12.9916, 77.5550, 120, '+91-80-0000-0003');
 
+
+-- Single-instance hosted session persistence
+CREATE TABLE IF NOT EXISTS web_session (
+  sid TEXT PRIMARY KEY,
+  data TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_web_session_expiry ON web_session(expires_at);
