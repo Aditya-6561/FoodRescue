@@ -1,8 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { randomBytes } = require('node:crypto');
 const db = require('../database/database');
 const app = require('../backend/server');
 test('API: roles, split allocation, reservations, rejection, deadline protection, completion and analytics', async () => {
+  const demoPassword = randomBytes(18).toString('hex');
+  process.env.FOODRESCUE_DEMO_PASSWORD = demoPassword;
   db.initDatabase(':memory:');
   const server=app.listen(0);
   const url='http://127.0.0.1:'+server.address().port;
@@ -14,17 +17,29 @@ test('API: roles, split allocation, reservations, rejection, deadline protection
   };};
   const staff=client(),centreA=client(),centreB=client(),collector=client(),admin=client();
   async function signUp(c,email,role,ids={}){
-    const body={name:'Test User',email,password:'test-password-123',role,...ids};
+    const body={name:'Test User',email,password:demoPassword,role,...ids};
     assert.equal((await c('/auth/register','POST',body)).status,201);
     assert.equal((await c('/auth/login','POST',body)).status,200);
   }
   try {
     assert.equal((await staff('/donations')).status,401);
-    await signUp(staff,'staff@test.example','canteen_staff',{canteen_id:1});
-    await signUp(centreA,'centre-a@test.example','centre',{centre_id:1});
-    await signUp(centreB,'centre-b@test.example','centre',{centre_id:2});
-    await signUp(collector,'collector@test.example','collection_staff');
-    assert.equal((await admin('/auth/login','POST',{email:'admin@foodwaste.local',password:'Admin@12345'})).status,200);
+    for (const [c,email,password,role,assignment] of [
+      [staff,'canteen@foodrescue.local',demoPassword,'canteen_staff',{canteen_id:1}],
+      [centreA,'centre@foodrescue.local',demoPassword,'centre',{centre_id:1}],
+      [centreB,'centre2@foodrescue.local',demoPassword,'centre',{centre_id:2}],
+      [client(),'centre3@foodrescue.local',demoPassword,'centre',{centre_id:3}],
+      [collector,'collection@foodrescue.local',demoPassword,'collection_staff',{}],
+      [admin,'admin@foodwaste.local',demoPassword,'admin',{}],
+    ]) {
+      const login=await c('/auth/login','POST',{email,password});
+      assert.equal(login.status,200, email);
+      assert.equal(login.data.role, role);
+      const me=await c('/auth/me');
+      assert.equal(me.status,200);
+      assert.equal(me.data.role,role);
+      for (const [key,value] of Object.entries(assignment)) assert.equal(me.data[key],value);
+    }
+    await signUp(client(),'staff@test.example','canteen_staff',{canteen_id:1});
     const timing={prepared_at:new Date(Date.now()-60000).toISOString(),expires_at:new Date(Date.now()+3600000).toISOString()};
     const bad=await staff('/surplus','POST',{food_name:'Rice',weight:75,canteen_id:1,...timing,expires_at:timing.prepared_at});
     assert.equal(bad.status,400);
@@ -51,5 +66,5 @@ test('API: roles, split allocation, reservations, rejection, deadline protection
     db.getDb().prepare('UPDATE surplus_food SET expires_at=? WHERE food_id=?').run(new Date(Date.now()-1000).toISOString(),fresh.data.surplus.food_id);
     assert.equal((await centreA('/donations/'+fresh.data.donation.donation_id+'/respond','PUT',{response:'accept'})).status,409);
     const html=await fetch(url+'/');assert.ok((await html.text()).includes('FoodRescue'));
-  } finally { await new Promise(resolve=>server.close(resolve)); db.closeDatabase(); }
+  } finally { await new Promise(resolve=>server.close(resolve)); db.closeDatabase(); delete process.env.FOODRESCUE_DEMO_PASSWORD; }
 });

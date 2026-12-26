@@ -95,7 +95,7 @@ npm ci
 npm start
 ```
 
-The server will listen on `http://localhost:3000` by default. Open that URL in your browser. For the local-only demo, use the seeded administrator account (`admin@foodwaste.local`, password `Admin@12345`), or register a role-specific account through the sign-in page. Do not deploy publicly with demo authentication enabled. Set `PORT` to change it:
+The server will listen on `http://localhost:3000` by default. Open that URL in your browser. Six local demo accounts can be seeded by setting a local demo password (see below). Do not deploy publicly with demo authentication enabled. Set `PORT` to change it:
 
 ```bash
 PORT=4000 npm start
@@ -116,7 +116,31 @@ npm run dev
 | Phase 2 | Express API, routes, controllers and validation | Implemented; redistribution API smoke test passed |
 | Phase 3 | SQLite schema, persistence, integration testing and demo | Implemented; automated redistribution API test passed |
 
-Run `npm install` before `npm start` so Express, `better-sqlite3`, `bcryptjs`, and `express-session` are installed. On first start, `backend/server.js` automatically creates `database/food_waste.db`, applies `database/schema.sql`, and seeds the default admin, canteens, and centres.
+Run `npm install` before `npm start` so Express, `better-sqlite3`, `bcryptjs`, and `express-session` are installed. On first start, `backend/server.js` automatically creates `database/food_waste.db`, applies `database/schema.sql`, and seeds canteens and centres. Demo accounts are seeded only when a local demo password is provided.
+
+## Local demo accounts
+
+To seed demo users, choose your own local password of at least eight characters and launch the app with the environment variable `FOODRESCUE_DEMO_PASSWORD`. For PowerShell:
+
+```powershell
+$env:FOODRESCUE_DEMO_PASSWORD = Read-Host "Enter a local demo password"
+npm start
+```
+
+All newly created demo accounts share this locally configured password. No password is checked into the repository. Log in at http://localhost:3000/login.html and log out before changing roles.
+
+| Role / assignment | Email |
+|---|---|
+| Administrator | `admin@foodwaste.local` |
+| Canteen — BMSIT Main Canteen | `canteen@foodrescue.local` |
+| Centre 1 — Annapurna Distribution Centre | `centre@foodrescue.local` |
+| Centre 2 — Hope Foundation Kitchen | `centre2@foodrescue.local` |
+| Centre 3 — Sneha Food Bank | `centre3@foodrescue.local` |
+| Collection staff | `collection@foodrescue.local` |
+
+**Demo walkthrough:** Submit 75 kg of food with a 0.25 kg portion and a valid future declared deadline as the canteen user. On a fresh database, Annapurna receives 200 meals and Hope receives 100. Accept each allocation using the corresponding centre accounts, then use the collection staff account to mark each pickup Scheduled, Collected, and Completed. Finally, sign in as admin to see the impact dashboard.
+
+When the local demo password is provided, accounts are inserted on startup only if their email does not already exist. They are hashed and are not overwritten on restart. Set `DEMO_ACCOUNTS=0` or `NODE_ENV=production` to skip demo account creation; this does not remove previously seeded accounts. Use only for local demonstrations. A public deployment requires hardened registration, authentication and sessions.
 
 ## FoodRescue upgrade
 
