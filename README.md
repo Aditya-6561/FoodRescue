@@ -1,5 +1,7 @@
 # FoodRescue — Food Waste Logistics Tracking and Redistribution System
 
+**Live demo:** [Open FoodRescue](https://foodrescue-egc4.onrender.com/) (Render, free demo instance; first request may take a moment to wake up).
+
 **Course:** Software Engineering and Project Management (BCS501), BMSIT&M
 **Team:** Anirudh M S, Aditya Raj, Bhanu Prakash, Aditya Narayan
 **Stack:** HTML/CSS/JavaScript, Node.js + Express, SQLite, Leaflet, OSRM, Trello
