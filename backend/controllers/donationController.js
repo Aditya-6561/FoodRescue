@@ -1,6 +1,5 @@
 const db = require('../../database/database');
 const { sendSuccess, sendError } = require('../utils/response');
-const { matchBestCentre } = require('../utils/matching');
 const {
   VALID_DONATION_STATUSES,
   VALID_PICKUP_STATUSES,
@@ -96,7 +95,6 @@ function respondToDonation(req, res, next) {
       donation_id: donationId,
       response,
       reason,
-      matchCentreFn: matchBestCentre,
     });
 
     return sendSuccess(res, result);

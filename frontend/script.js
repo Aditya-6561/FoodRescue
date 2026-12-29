@@ -8,7 +8,7 @@ const PICKUP_NEXT = {
 };
 
 let currentUser = null;
-let centrePollTimer = null;
+let refreshRole = async () => {};
 
 function escapeHtml(value) {
   if (value === null || value === undefined) return '';
@@ -117,10 +117,13 @@ async function apiFetch(path, options = {}) {
 /* -------------------- Index Page -------------------- */
 
 async function initIndexPage() {
+  apiFetch('/planning/lab').then(result=>{
+    document.getElementById('demo-number').textContent=result.optimized.metrics.meals+' meals scheduled';
+  }).catch(()=>{});
   try {
     await apiFetch('/auth/me');
     const dashLink = document.getElementById('nav-dashboard-link');
-    if (dashLink) dashLink.classList.remove('hidden');
+    if (dashLink) {dashLink.href='dashboard.html';dashLink.textContent='Dashboard ↗';}
   } catch {
     // Not signed in; keep default landing view
   }
@@ -130,6 +133,10 @@ async function initIndexPage() {
 
 async function initLoginPage() {
   const alertEl = document.getElementById('auth-alert');
+  document.getElementById('role-preset').onchange=e=>{
+    document.getElementById('login-email').value=e.target.value;
+    document.getElementById('login-password').focus();
+  };
   const loginTab = document.getElementById('tab-login');
   const regTab = document.getElementById('tab-register');
   const loginForm = document.getElementById('login-form');
@@ -150,6 +157,7 @@ async function initLoginPage() {
   function switchTab(tab) {
     hideAlert(alertEl);
     const isLogin = tab === 'login';
+    document.getElementById('account-picker').hidden=!isLogin;
     loginTab.classList.toggle('active', isLogin);
     regTab.classList.toggle('active', !isLogin);
     loginForm.classList.toggle('hidden', !isLogin);
@@ -188,6 +196,7 @@ async function initLoginPage() {
   }
   loadOptions();
 
+  document.getElementById('login-submit').disabled=false;
   loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     hideAlert(alertEl);
@@ -286,7 +295,7 @@ async function initDashboardPage() {
   document.getElementById('user-role-badge').textContent = currentUser.role.replace('_', ' ');
 
   document.getElementById('logout-btn').addEventListener('click', async () => {
-    if (centrePollTimer) clearInterval(centrePollTimer);
+
     try {
       await apiFetch('/auth/logout', { method: 'POST' });
     } catch {
@@ -299,18 +308,6 @@ async function initDashboardPage() {
   if (viewEl) viewEl.classList.remove('hidden');
   const titles = {canteen_staff:'Canteen workspace',centre:'Centre workspace',collection_staff:'Collection workspace',admin:'Impact & operations'};
   document.getElementById('dashboard-title').textContent = titles[currentUser.role];
-  const nav = document.getElementById('dashboard-nav');
-  if (viewEl) {
-    [...viewEl.children].forEach((section,i)=>{
-      const heading = section.querySelector('h2,h3');
-      const label = heading?.textContent.trim() || 'Overview';
-      section.id ||= 'workspace-section-'+i;
-      const link = document.createElement('a'); link.href='#'+section.id; link.textContent=label; nav.append(link);
-    });
-  }
-  const mapLink = document.createElement('a'); mapLink.href='#logistics-panel'; mapLink.textContent='Logistics map'; nav.append(mapLink);
-  initLogisticsMap().catch(err=>{document.getElementById('route-summary').textContent=err.message;});
-
   if (currentUser.role === 'canteen_staff') {
     await initCanteenView(globalAlert);
   } else if (currentUser.role === 'centre') {
@@ -320,6 +317,7 @@ async function initDashboardPage() {
   } else if (currentUser.role === 'admin') {
     await initAdminView(globalAlert);
   }
+  await startOperations(viewEl);
 }
 
 /* ---------- Canteen Staff View ---------- */
@@ -426,10 +424,11 @@ async function initCanteenView(globalAlert) {
 
     const prepValue=document.getElementById('prepared-at').value, expiryValue=document.getElementById('expires-at').value;
     if(!prepValue || !expiryValue){showAlert(globalAlert,'error','Enter both food preparation time and consumption deadline.');return;}
-    const body = { food_name, weight, canteen_id, prepared_at:new Date(prepValue).toISOString(), expires_at:new Date(expiryValue).toISOString() };
+    const body = { food_name, diet:document.getElementById("food-diet").value, weight, canteen_id, prepared_at:new Date(prepValue).toISOString(), expires_at:new Date(expiryValue).toISOString() };
     if (portionVal !== '') body.portion_size = Number(portionVal);
 
     try {
+      document.getElementById('surplus-submit').disabled=true;
       const data = await apiFetch('/surplus', {
         method: 'POST',
         body: JSON.stringify(body),
@@ -446,9 +445,10 @@ async function initCanteenView(globalAlert) {
         Object.entries(err.fields).forEach(([field, msg]) => setFieldError('surplus', field, msg));
       }
       showAlert(globalAlert, 'error', err.message);
-    }
+    } finally { document.getElementById('surplus-submit').disabled=false; }
   });
 
+  refreshRole=loadCanteenData;
   await loadCanteens();
   await loadCanteenData();
 }
@@ -465,15 +465,15 @@ async function initCentreView(globalAlert) {
     if (mine) {
       document.getElementById('centre-heading').textContent = mine.centre_name;
       document.getElementById('centre-location-text').textContent = mine.location + " · " + (mine.free_capacity ?? mine.capacity) + " meals free after pending reservations";
-      capInput.value = mine.capacity;
+      if(document.activeElement!==capInput) capInput.value = mine.capacity;
     }
   }
 
   async function loadCentreDonations() {
     try {
       const data = await apiFetch('/donations');
-      const pending = data.items.filter((d) => d.status === 'Pending');
-      const handled = data.items.filter((d) => d.status !== 'Pending');
+      const pending = data.items.filter((d) => d.status === 'Pending'&&!isExpired(d));
+      const handled = data.items.filter((d) => d.status !== 'Pending'||isExpired(d));
 
       const pendingBody = document.getElementById('centre-pending-body');
       pendingBody.innerHTML = pending.length
@@ -528,7 +528,8 @@ async function initCentreView(globalAlert) {
     let reason = '';
 
     if (action === 'reject') {
-      reason = window.prompt('Optional reason for rejecting this donation:', '') || '';
+      reason = window.prompt('Optional reason for rejecting this donation', '');
+      if (reason===null) return;
     }
 
     try {
@@ -570,8 +571,7 @@ async function initCentreView(globalAlert) {
   await loadCentreDetails();
   await loadCentreDonations();
 
-  // Poll every 30 seconds for new Pending requests (Phase 0 Decision D-05)
-  centrePollTimer = setInterval(loadCentreDonations, 30000);
+  refreshRole=()=>Promise.all([loadCentreDetails(),loadCentreDonations()]);
 }
 
 /* ---------- Collection Staff View ---------- */
@@ -586,7 +586,7 @@ async function initCollectionView(globalAlert) {
         ? data.items
             .map((d) => {
               const nextStatus = PICKUP_NEXT[d.pickup_status];
-              const actionHtml = nextStatus && isExpired(d) ? '<span class="deadline expired">Deadline passed · contact admin</span>' : nextStatus
+              const actionHtml = nextStatus && isExpired(d) ? '<span class="deadline expired">Deadline passed · contact admin</span>' : nextStatus && !d.vehicle_id ? '<span class="deadline urgent">Awaiting feasible route</span>' : nextStatus
                 ? `<button type="button" class="btn btn-primary btn-sm" data-id="${d.donation_id}" data-next="${nextStatus}">Mark ${nextStatus}</button>`
                 : '<span class="muted">Done</span>';
 
@@ -597,7 +597,7 @@ async function initCollectionView(globalAlert) {
                 <td>${d.estimated_meals}</td>
                 <td>${escapeHtml(d.canteen_name)}</td>
                 <td>${escapeHtml(d.centre_name)}</td>
-                <td>${statusBadge(d.pickup_status)}</td>
+                <td>${d.pickup_status==='Completed'?'':d.vehicle_id?'Van 0'+d.vehicle_id+' · ':'Awaiting route · '}${statusBadge(d.pickup_status)}</td>
                 <td>${actionHtml}</td>
               </tr>`;
             })
@@ -629,6 +629,7 @@ async function initCollectionView(globalAlert) {
   });
 
   document.getElementById('collection-refresh-btn').addEventListener('click', loadQueue);
+  refreshRole=loadQueue;
   await loadQueue();
 }
 
@@ -691,7 +692,7 @@ async function initAdminView(globalAlert) {
         : '<tr><td colspan="8" class="muted">No matching donation records.</td></tr>';
 
       // Centres table
-      document.getElementById('admin-centres-body').innerHTML = centresData.items
+      if(!document.activeElement.matches('[data-cap-id]')) document.getElementById('admin-centres-body').innerHTML = centresData.items
         .map(
           (c) => `<tr>
             <td>#${c.centre_id}</td>
@@ -715,7 +716,8 @@ async function initAdminView(globalAlert) {
         .join('');
 
       // Portion size setting
-      document.getElementById('setting-portion-size').value = settingsData.portion_size_kg;
+      const portion = document.getElementById('setting-portion-size');
+      if (document.activeElement!==portion) portion.value = settingsData.portion_size_kg;
 
       // Users table
       document.getElementById('admin-users-body').innerHTML = usersData.items
@@ -856,18 +858,22 @@ async function initAdminView(globalAlert) {
     }
   });
 
+  refreshRole=loadAdminAll;
   await loadAdminAll();
 }
 
 /* -------------------- Expiry, impact and map -------------------- */
-function isExpired(d){return !!d.expires_at && Date.parse(d.expires_at)<=Date.now() && d.pickup_status!=='Completed';}
+function dueTime(d){
+  return Math.min(Date.parse(d.expires_at)||Infinity,Date.parse(d.deliver_by)||Infinity);
+}
+function isExpired(d){return dueTime(d)<=Date.now() && d.pickup_status!=='Completed';}
 function deadlineBadge(d){
-  if(!d.expires_at)return '<span class="deadline">Deadline not recorded</span>';
-  if(d.pickup_status==='Completed')return '<span class="deadline">Delivered</span>';
+  if(d.pickup_status==='Completed'||d.delivered_meals===d.estimated_meals&&d.delivered_meals>0)return '<span class="deadline">Delivered</span>';
   if(d.status==='Rejected')return '';
-  const minutes=Math.ceil((Date.parse(d.expires_at)-Date.now())/60000);
-  const label=minutes<=0?'Deadline passed':minutes<=60?minutes+' min left':Math.floor(minutes/60)+'h '+minutes%60+'m left';
-  return '<span class="deadline '+(minutes<=0?'expired':minutes<=60?'urgent':'')+'" title="'+escapeHtml(formatTime(d.expires_at))+'">'+label+'</span>';
+  const due=dueTime(d);
+  const diet=d.diet?escapeHtml(d.diet):'';
+  if(!Number.isFinite(due))return '<span class="deadline">No deadline '+diet+'</span>';
+  return '<span class="deadline" data-due="'+due+'" data-batch="'+d.food_id+'" title="'+escapeHtml(formatTime(due))+'"></span><small>'+diet+'</small>';
 }
 function renderImpact(data){
   document.getElementById('impact-kg').textContent=data.rescued_kg;
@@ -888,6 +894,7 @@ async function initLogisticsMap(){
     map=L.map('network-map').setView([13.12,77.58],12);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
     markers=L.layerGroup().addTo(map);
+    new ResizeObserver(()=>map.invalidateSize()).observe(document.getElementById('network-map'));
   }else{document.getElementById('network-map').textContent='Map library unavailable. Use the location selectors and Open directions link.';}
   const selected=()=>[cs.find(c=>c.canteen_id===Number(from.value)),ds.find(c=>c.centre_id===Number(to.value))];
   function setSelection(){

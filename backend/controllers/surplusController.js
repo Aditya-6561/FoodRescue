@@ -1,12 +1,12 @@
 const db = require('../../database/database');
 const { sendSuccess, sendError } = require('../utils/response');
-const { matchBestCentre } = require('../utils/matching');
 const { parsePositiveInt, parsePagination } = require('../utils/validation');
 
 function submitSurplus(req, res, next) {
   try {
-    const { food_name, weight, canteen_id, portion_size, prepared_at, expires_at } = req.body || {};
+    const { food_name, diet = "unspecified", weight, canteen_id, portion_size, prepared_at, expires_at } = req.body || {};
     const fields = {};
+    if (!['unspecified','vegetarian','vegan','non-vegetarian'].includes(diet)) fields.diet='Select a valid dietary category.';
 
     if (typeof food_name !== 'string' || food_name.trim().length < 1 || food_name.trim().length > 120) {
       fields.food_name = 'Food name must be between 1 and 120 characters.';
@@ -49,7 +49,7 @@ function submitSurplus(req, res, next) {
         res,
         400,
         'VALIDATION_ERROR',
-        fields.weight || fields.food_name || fields.portion_size || fields.canteen_id,
+        Object.values(fields)[0],
         fields
       );
     }
@@ -66,7 +66,10 @@ function submitSurplus(req, res, next) {
 
     const estimated_meals = Math.floor(parsedWeight / resolvedPortionSize);
 
+    if (!Number.isSafeInteger(estimated_meals) || estimated_meals<1 || estimated_meals>100000)
+      return sendError(res,400,'VALIDATION_ERROR','Enter enough food for 1 to 100,000 full meals.');
     const result = db.createSurplusWithDonation({
+      diet,
       food_name,
       weight: parsedWeight,
       portion_size: resolvedPortionSize,
@@ -77,9 +80,10 @@ function submitSurplus(req, res, next) {
       expires_at: expiry ? expiry.toISOString() : null,
     });
 
+    const count = new Set(result.donations.map(d=>d.centre_id)).size;
     const message = result.donations.length
-      ? `${result.allocated_meals} meals offered across ${result.donations.length} centre(s); ${result.unallocated_meals} unallocated.`
-      : 'No meals allocated. Check available centre capacity.';
+      ? `${result.allocated_meals} meals offered across ${count} ${count===1?'centre':'centres'}. ${result.unallocated_meals} unallocated.`
+      : 'Batch saved. No feasible offer yet. Check demand, diet, coordinates, fleet and deadlines.';
     return sendSuccess(res, {...result, message}, 201);
   } catch (err) {
     return next(err);

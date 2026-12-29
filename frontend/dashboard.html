@@ -4,15 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard — FoodRescue</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="style.css">
+<link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="studio.css">
 </head>
 <body data-page="dashboard">
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="index.html"><span class="brand-mark">✿</span> FoodRescue</a>
+      <a class="brand" href="/"><img src="assets/mark.svg" alt="">FoodRescue</a>
       <div class="nav-actions">
-        <span id="user-greeting" class="muted"></span>
+        <a href="lab.html">Route lab ↗</a><span id="sync" class="tag">Connecting</span><span id="user-greeting" class="muted"></span>
         <span id="user-role-badge" class="badge badge-role"></span>
         <button type="button" class="btn btn-secondary btn-sm" id="logout-btn">Logout</button>
       </div>
@@ -20,10 +21,32 @@
   </header>
 
   <main class="container">
-    <div class="dashboard-intro"><div><p class="eyebrow">FOODRESCUE WORKSPACE</p><h1 id="dashboard-title">Your dashboard</h1><p id="dashboard-subtitle" class="muted">Manage food redistribution.</p></div><div class="dashboard-photo"></div></div>
+    <div class="dashboard-intro"><div><p class="eyebrow">BENGALURU &nbsp; / &nbsp; OPERATIONS</p><h1 id="dashboard-title">Your dashboard</h1><p id="dashboard-subtitle" class="muted"></p></div><a class="btn bright" href="lab.html">▶︎ &nbsp; Try a simulation</a></div>
     <nav id="dashboard-nav" class="dashboard-nav" aria-label="Dashboard sections"></nav>
     <div id="global-alert" class="alert hidden" role="alert"></div>
 
+    <div id="toast" role="status" class="hidden"></div>
+    <div id="urgent" role="alert" class="hidden"></div>
+    <section id="dispatch" hidden>
+      <div class="section-header"><div><h2>Fleet dispatch</h2><p class="muted">Routes cover accepted donations. Taking a van offline recalculates pending offers and trips.</p></div>
+      <button class="btn btn-secondary btn-sm" id="reload-plan">Refresh plan</button></div>
+      <div id="fleet" class="grid grid-3"></div><div id="issues" role="alert"></div>
+      <div id="trips"></div>
+    </section>
+    <section id="compare" hidden><div class="section-header"><div><h2>Compare plans</h2><p class="muted">Open batches and accepted bookings · current network</p></div><a class="btn btn-secondary" href="lab.html">Use sample data ↗</a></div><div id="live-results"></div></section>
+    <section id="demand" hidden>
+      <div class="card" id="request-box" hidden><h2>Today's meal request</h2>
+      <p class="muted">One meal per beneficiary. Today's accepted meals count toward this total. Zero closes new offers for the day.</p>
+      <form id="request-form">
+      <div class="form-row request-fields">
+      <div class="form-group"><label for="beneficiaries">Beneficiaries</label><input type="number" id="beneficiaries" max="100000" min="0" required></div>
+      <div class="form-group"><label for="preference">Food preference</label><select id="preference"><option value="any">Any food</option><option value="vegetarian">Vegetarian or vegan</option><option value="vegan">Vegan only</option><option value="non-vegetarian">Non-vegetarian only</option></select></div>
+      <div class="form-group"><label for="urgency">Urgency</label><select id="urgency"><option value="normal">Normal</option><option value="high">High</option><option value="critical">Critical</option></select></div>
+      <div class="form-group"><label for="cutoff">Deliver by (IST)</label><input type="time" id="cutoff" required value="23:59"></div>
+      </div><button class="btn btn-primary">Save request &amp; replan →</button></form></div>
+      <div class="section-header"><div><h2>Centre demand</h2><p class="muted">Bengaluru · today's remaining need before pending offers. Standby centres accept compatible surplus up to capacity.</p></div></div>
+      <div id="needs" class="grid grid-3"></div>
+    </section>
     <!-- CANTEEN STAFF VIEW -->
     <section id="view-canteen_staff" class="hidden">
       <div class="card">
@@ -57,6 +80,7 @@
           <div class="form-group"><label for="prepared-at">Prepared at</label><input id="prepared-at" name="prepared_at" type="datetime-local" required><span class="field-error" id="err-surplus-prepared_at"></span></div>
           <div class="form-group"><label for="expires-at">Declared consumption deadline</label><input id="expires-at" name="expires_at" type="datetime-local" required><span class="field-error" id="err-surplus-expires_at"></span></div>
         </div><p class="muted">Enter a deadline based on your food handling and storage checks. The platform does not certify food safety.</p>
+        <div class="form-group"><label for="food-diet">Dietary category</label><select id="food-diet" name="diet"><option value="unspecified">Unspecified · unrestricted centres only</option><option value="vegetarian">Vegetarian</option><option value="vegan">Vegan</option><option value="non-vegetarian">Non-vegetarian</option></select></div>
         <div id="meal-preview" class="meal-preview">Estimated allocation: enter food weight</div>
         <button type="submit" class="btn btn-primary" id="surplus-submit">Find centres &amp; submit surplus →</button>
         </form>
@@ -132,7 +156,7 @@
       </div>
 
       <div class="card">
-        <h3>Incoming Pending Requests <span class="muted">(auto-refreshes every 30s)</span></h3>
+        <h3>Incoming offers</h3>
         <div class="table-wrap">
           <table>
             <thead>
@@ -176,7 +200,7 @@
     <section id="view-collection_staff" class="hidden">
       <div class="card">
         <div class="section-header">
-          <h2>Accepted Donations — Pickup Queue</h2>
+          <h2>Pickup queue</h2>
           <button type="button" class="btn btn-secondary btn-sm" id="collection-refresh-btn">Refresh</button>
         </div>
         <div class="table-wrap">
@@ -189,7 +213,7 @@
                 <th>Meals</th>
                 <th>From Canteen</th>
                 <th>To Centre</th>
-                <th>Pickup Status</th>
+                <th>Vehicle / status</th>
                 <th>Update Pickup</th>
               </tr>
             </thead>
@@ -364,8 +388,9 @@
     <div id="network-map" aria-label="Map of food redistribution network"></div><div class="route-toolbar"><button class="btn btn-primary" id="map-route">Calculate road route</button><a id="map-directions" class="btn btn-secondary" target="_blank" rel="noopener">Open directions</a><span id="route-summary" role="status" class="muted"></span></div></section>
   </main>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="script.js"></script>
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script src="/vendor/chart.js"></script><script src="/socket.io/socket.io.js"></script>
+  <script src="script.js"></script><script src="studio.js"></script><script src="operations.js"></script>
 </body>
 </html>
 

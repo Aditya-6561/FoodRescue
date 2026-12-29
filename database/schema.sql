@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS surplus_food (
   weight REAL NOT NULL CHECK (weight > 0),
   portion_size REAL NOT NULL CHECK (portion_size > 0),
   estimated_meals INTEGER NOT NULL CHECK (estimated_meals >= 0),
+  diet TEXT NOT NULL DEFAULT 'unspecified',
   prepared_at TEXT,
   expires_at TEXT,
   canteen_id INTEGER NOT NULL REFERENCES canteen(canteen_id) ON DELETE RESTRICT,
@@ -60,6 +61,8 @@ CREATE TABLE IF NOT EXISTS donation (
   status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Accepted', 'Rejected')),
   pickup_status TEXT NOT NULL DEFAULT 'Pending' CHECK (pickup_status IN ('Pending', 'Scheduled', 'Collected', 'Completed')),
   donation_time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  vehicle_id INTEGER REFERENCES vehicle(id),
+  deliver_by TEXT,
   responded_at TEXT NULL,
   pickup_updated_at TEXT NULL,
   rejection_reason TEXT NULL CHECK (rejection_reason IS NULL OR length(rejection_reason) <= 300)
@@ -105,3 +108,22 @@ CREATE TABLE IF NOT EXISTS web_session (
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_web_session_expiry ON web_session(expires_at);
+
+-- Daily demand is keyed by the Bengaluru calendar day.
+CREATE TABLE IF NOT EXISTS meal_request (
+  centre_id INTEGER NOT NULL REFERENCES distribution_centre(centre_id),
+  day TEXT NOT NULL,
+  beneficiaries INTEGER NOT NULL CHECK(beneficiaries BETWEEN 0 AND 100000),
+  preference TEXT NOT NULL CHECK(preference IN ('any','vegetarian','vegan','non-vegetarian')),
+  urgency TEXT NOT NULL CHECK(urgency IN ('normal','high','critical')),
+  deadline TEXT NOT NULL,
+  PRIMARY KEY(centre_id,day)
+);
+CREATE TABLE IF NOT EXISTS vehicle (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  capacity INTEGER NOT NULL CHECK(capacity BETWEEN 1 AND 1000),
+  active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1))
+);
+INSERT OR IGNORE INTO vehicle(id,name,capacity) VALUES
+  (1,'Van 01',200),(2,'Van 02',200),(3,'Van 03',120);

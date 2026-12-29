@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign In &amp; Register — FoodRescue</title>
   <link rel="stylesheet" href="style.css">
+<link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="studio.css">
 </head>
 <body data-page="login">
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="index.html"><span class="brand-mark">✿</span> FoodRescue</a>
-      <nav class="nav-actions">
-        <a class="btn btn-secondary btn-sm" href="index.html">Home</a>
+      <a class="brand" href="/"><img src="assets/mark.svg" alt="">FoodRescue</a>
+      <nav class="nav-actions"><a href="lab.html">Route lab</a>
+        <a class="btn btn-secondary btn-sm" href="/">Home</a>
       </nav>
     </div>
   </header>
@@ -19,14 +20,16 @@
   <main class="container">
     <div class="auth-layout"><aside class="auth-photo"><div><p class="eyebrow">FOODRESCUE</p><h1>Give surplus<br>a second life.</h1><p>One network connecting kitchens, centres and collection teams.</p></div></aside><div class="auth-wrapper">
       <div class="card">
-        <div class="tabs" role="tablist">
+        <p class="eyebrow">FOODRESCUE WORKSPACE</p><h2>Welcome back</h2><div class="tabs" role="tablist">
           <button type="button" class="tab-btn active" id="tab-login" data-tab="login">Sign In</button>
           <button type="button" class="tab-btn hidden" id="tab-register" data-tab="register">Register</button>
         </div>
 
         <div id="auth-alert" class="alert hidden" role="alert"></div>
 
-        <!-- Login Form -->
+        <div id="account-picker" class="form-group"><label for="role-preset">Demo account</label><select id="role-preset"><option value="">Choose a role or enter your email</option>
+      <option value="canteen@foodrescue.local">Canteen · BMSIT</option><option value="centre@foodrescue.local">Centre · Annapurna</option><option value="centre2@foodrescue.local">Centre · Hope Foundation</option><option value="centre3@foodrescue.local">Centre · Sneha</option><option value="collection@foodrescue.local">Collection team</option><option value="admin@foodwaste.local">Administrator</option></select></div>
+      <!-- Login Form -->
         <form id="login-form" novalidate>
           <div class="form-group">
             <label for="login-email">Email</label>
@@ -38,7 +41,7 @@
             <input type="password" id="login-password" name="password" autocomplete="current-password" required placeholder="Enter password">
             <span class="field-error" id="err-login-password"></span>
           </div>
-          <button type="submit" class="btn btn-primary" id="login-submit">Sign In</button>
+          <button type="submit" class="btn btn-primary" id="login-submit" disabled>Sign In</button>
         </form>
 
         <!-- Registration Form -->

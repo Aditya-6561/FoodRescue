@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 535" fill="none">
+<defs>
+<pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse" patternTransform="rotate(-16)"><path d="M0 34V0H34" stroke="#578761" opacity=".18" stroke-width="2"/></pattern>
+<g id="wheel" stroke="#113e33" stroke-width="6"><circle r="44" fill="#153d34"/><circle r="29" fill="#fff3d7"/><circle r="10" fill="#ffa462"/></g>
+<g id="pin" stroke="#123f34" stroke-width="4"><path d="M0 0Q-46-46-21-70a30 30 0 0142 0Q46-46 0 0Z" fill="#ff8349"/><circle cy="-49" r="10" fill="#fffbe8"/></g>
+<g id="leaf"><path d="M0 0Q-73-4-61-92Q11-75 0 0Z" fill="#208958"/><path d="M0 0l-40-60" stroke-linecap="round"/></g>
+<g id="star" fill="#fff9dd" stroke="#123f34" stroke-width="3"><path d="M0-25L6-6 22 0 6 6 0 25-6 6-22 0-6-6Z"/></g>
+</defs>
+<rect width="640" height="535" rx="36" fill="#dcf6aa"/>
+<rect width="640" height="535" rx="36" fill="url(#grid)"/>
+<path d="M0 295l106-41 6-64 116-31 36-159M478 0l-35 89 197 116M640 292L255 535M0 333l246 202M574 535l-52-113" stroke="#f8ffdc" stroke-width="14" opacity=".75"/>
+<path d="M56 377Q0 275 92 211C221 119 42 91 212 48S436 260 561 127M31 471Q527 565 605 390" stroke="#36794f" stroke-width="4" stroke-dasharray="7 11" stroke-linecap="round"/>
+<use href="#pin" x="557" y="139"/>
+<use href="#star" x="103" y="100"/><use href="#star" x="457" y="173"/>
+<ellipse cx="329" cy="433" rx="260" ry="26" fill="#7eb967" opacity=".56"/>
+<g stroke="#123f34" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<g transform="rotate(-8 277 146)">
+<path d="M217 256l-86-139c-17-28 12-50 36-26l110 126" fill="#ffb64d"/>
+<path d="M148 132l13-10m7 37l20-16m7 44l13-9" />
+<path d="M312 224l51-124c17-46 70-23 57 11l-49 133" fill="#f6a72f"/>
+<path d="M364 102l16 14m-26 8l17 16m-28 10l17 14" stroke="#ffe3a1" stroke-width="10"/>
+<use href="#leaf" transform="translate(284 178) rotate(23) scale(1.15)"/>
+<use href="#leaf" transform="translate(280 178) rotate(70) scale(1.35)"/>
+<use href="#leaf" transform="translate(275 186) rotate(-17) scale(1.1)"/>
+<path d="M195 248c-77-3-87-77-24-77 18-62 64-21 65 15 44 24 1 70-41 62" fill="#80c854"/>
+<path d="M201 233l-29-40m22 29l4-42" stroke="#34824e"/>
+<path d="M224 199c5-42 49-48 74-28 45-16 80 54 9 95h-68q-25-40-15-67" fill="#fa683d"/>
+<path d="M274 183l-25-9 23-3-6-18 18 15 19-10-7 22-19-5Z" fill="#56a853"/>
+<path d="M247 192q-10 8-8 20" stroke="#ffb28c" stroke-width="7"/>
+<use href="#leaf" transform="translate(340 238) rotate(95)"/>
+</g>
+<g transform="translate(0 -4)">
+<path d="M350 244h109q20 0 34 19l49 69q11 13 11 27v40H350Z" fill="#ff8349"/>
+<path d="M424 262h36q10 0 17 10l39 54h-92Z" fill="#f4ffda"/>
+<path d="M435 276v39h54" stroke="#b6dbbc" stroke-width="7"/>
+<path d="M127 211h260q14 0 14 14v174H112V226q0-15 15-15Z" fill="#fffbea"/>
+<path d="M113 349h287v39H113Z" fill="#bbec60" stroke="none"/>
+<path d="M111 349h289M128 232h18m-18 10h10M427 345h13"/>
+<rect x="101" y="388" width="465" height="22" rx="8" fill="#397a59"/>
+<path d="M550 351h-14q-8 0-8 12t8 12h16" fill="#ffee7e"/>
+<use href="#wheel" x="195" y="404"/><use href="#wheel" x="471" y="404"/>
+<g transform="translate(257 282)">
+<circle r="52" fill="#123f34"/>
+<path fill="#cffa72" stroke="none" d="M2-3Q-1-30 31-31Q30-4 2-3m-6 0q-23 0-24-22Q-3-26-4-3M-35 4H35Q28 32 0 32T-35 4"/>
+</g>
+</g>
+<path d="M57 272h33m-57 22h52m-20 22h25"/>
+</g>
+<use href="#star" x="591" y="261"/><use href="#star" x="362" y="468"/>
+</svg>

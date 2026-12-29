@@ -1,3 +1,4 @@
+const {replan, dispatch} = require('./planning');
 const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
@@ -23,7 +24,7 @@ class DataError extends Error {
 }
 
 function nowIso() {
-  return new Date().toISOString();
+  return new Date(Date.now()).toISOString();
 }
 
 /**
@@ -46,6 +47,9 @@ function initDatabase(dbPath = process.env.DB_PATH || DEFAULT_DB_PATH) {
   // Upgrade existing SQLite databases in place, preserving historical records.
   db.transaction(() => {
     const cols = table => db.pragma('table_info(' + table + ')').map(c => c.name);
+    if (!cols('surplus_food').includes('diet')) db.exec("ALTER TABLE surplus_food ADD COLUMN diet TEXT NOT NULL DEFAULT 'unspecified'");
+    if (!cols('donation').includes('vehicle_id')) db.exec('ALTER TABLE donation ADD COLUMN vehicle_id INTEGER REFERENCES vehicle(id)');
+    if (!cols('donation').includes('deliver_by')) db.exec('ALTER TABLE donation ADD COLUMN deliver_by TEXT');
     if (!cols('surplus_food').includes('prepared_at')) db.exec('ALTER TABLE surplus_food ADD COLUMN prepared_at TEXT');
     if (!cols('surplus_food').includes('expires_at')) db.exec('ALTER TABLE surplus_food ADD COLUMN expires_at TEXT');
     if (!cols('donation').includes('allocated_meals')) {
@@ -238,6 +242,17 @@ function updateUser(userId, updates) {
   return findUserById(userId);
 }
 
+function withReplan(edit) {
+  return (...args) => {
+    const conn=getDb();
+    return conn.transaction(() => {
+      const result=edit(...args);
+      replan(conn);
+      return result;
+    })();
+  };
+}
+
 /* -------------------- Canteens -------------------- */
 
 function listCanteens() {
@@ -374,43 +389,15 @@ function updateCentre(centreId, updates) {
 
 /* -------------------- Surplus Food & Donations -------------------- */
 
-// Pending offers reserve capacity until accepted, rejected or expired.
-// Accepted quantities are already deducted from the centre's capacity.
-function allocateRemaining(conn, surplus, canteen) {
-  if (surplus.expires_at && surplus.expires_at <= nowIso()) return [];
-  const allocated = conn.prepare("SELECT COALESCE(SUM(allocated_meals),0) AS n FROM donation WHERE food_id=? AND status IN ('Pending','Accepted')").get(surplus.food_id).n;
-  let remaining = Math.max(0, surplus.estimated_meals - allocated);
-  const offered = new Set(conn.prepare('SELECT centre_id FROM donation WHERE food_id=?').all(surplus.food_id).map(r => r.centre_id));
-  const candidates = conn.prepare(`
-    SELECT dc.*, MAX(0, dc.capacity - COALESCE((
-      SELECT SUM(d.allocated_meals) FROM donation d JOIN surplus_food sf ON sf.food_id=d.food_id
-      WHERE d.centre_id=dc.centre_id AND d.status='Pending'
-      AND (sf.expires_at IS NULL OR sf.expires_at > ?)
-    ),0)) AS free_capacity FROM distribution_centre dc`).all(nowIso())
-    .filter(c => !offered.has(c.centre_id) && c.free_capacity > 0)
-    .map(c => ({...c, capacity: c.free_capacity}));
-  const ranked = require('../backend/utils/matching').rankCentres(canteen, candidates);
-  const donations = [];
-  for (const centre of ranked) {
-    if (!remaining) break;
-    const meals = Math.min(remaining, centre.capacity);
-    const info = conn.prepare("INSERT INTO donation (food_id,centre_id,allocated_meals,status,pickup_status,donation_time) VALUES (?,?,?,'Pending','Pending',?)")
-      .run(surplus.food_id, centre.centre_id, meals, nowIso());
-    donations.push({donation_id: Number(info.lastInsertRowid), centre_id: centre.centre_id, centre_name: centre.centre_name,
-      allocated_meals: meals, distance_km: centre.distance_km, status:'Pending', pickup_status:'Pending'});
-    remaining -= meals;
-  }
-  return donations;
-}
-function createSurplusWithDonation({food_name, weight, portion_size, estimated_meals, canteen_id, created_by, prepared_at = null, expires_at = null}) {
+function createSurplusWithDonation({food_name, diet = "unspecified", weight, portion_size, estimated_meals, canteen_id, created_by, prepared_at = null, expires_at = null}) {
   const conn = getDb();
   return conn.transaction(() => {
     const canteen = findCanteenById(canteen_id);
     if (!canteen) throw new DataError(400, 'VALIDATION_ERROR', 'Canteen not found.');
-    const info = conn.prepare('INSERT INTO surplus_food (food_name,weight,portion_size,estimated_meals,canteen_id,created_by,created_at,prepared_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)')
-      .run(food_name.trim(),weight,portion_size,estimated_meals,canteen_id,created_by,nowIso(),prepared_at,expires_at);
+    const info = conn.prepare('INSERT INTO surplus_food (food_name,diet,weight,portion_size,estimated_meals,canteen_id,created_by,created_at,prepared_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .run(food_name.trim(),diet,weight,portion_size,estimated_meals,canteen_id,created_by,nowIso(),prepared_at,expires_at);
     const surplus = conn.prepare('SELECT * FROM surplus_food WHERE food_id=?').get(info.lastInsertRowid);
-    const donations = allocateRemaining(conn, surplus, canteen);
+    const donations = replan(conn).filter(d=>d.food_id===surplus.food_id);
     const allocated_meals = donations.reduce((sum,d)=>sum+d.allocated_meals,0);
     return {surplus, donation: donations[0] || null, donations, allocated_meals, unallocated_meals: estimated_meals-allocated_meals};
   })();
@@ -450,7 +437,8 @@ function listSurplus({ canteen_id, from, to, limit = 50, offset = 0 } = {}) {
          sf.canteen_id,
          c.canteen_name,
          sf.created_by,
-         sf.created_at, sf.prepared_at, sf.expires_at,
+         sf.created_at, sf.prepared_at, sf.expires_at, sf.diet,
+         COALESCE((SELECT SUM(d.allocated_meals) FROM donation d WHERE d.food_id=sf.food_id AND d.pickup_status='Completed'),0) AS delivered_meals,
          COALESCE((SELECT SUM(d.allocated_meals) FROM donation d WHERE d.food_id=sf.food_id AND d.status IN ('Pending','Accepted')),0) AS allocated_meals,
          (SELECT COUNT(*) FROM donation d WHERE d.food_id = sf.food_id) AS donation_count
        FROM surplus_food sf
@@ -521,7 +509,7 @@ function listDonations({
          sf.food_name,
          ROUND(sf.weight * d.allocated_meals / MAX(sf.estimated_meals,1),2) AS weight,
          d.allocated_meals AS estimated_meals, d.allocated_meals,
-         sf.prepared_at, sf.expires_at,
+         sf.prepared_at, sf.expires_at, sf.diet, d.deliver_by, d.vehicle_id,
          sf.canteen_id,
          c.canteen_name,
          d.centre_id,
@@ -537,7 +525,10 @@ function listDonations({
        JOIN canteen c ON c.canteen_id = sf.canteen_id
        JOIN distribution_centre dc ON dc.centre_id = d.centre_id
        ${where}
-       ORDER BY CASE WHEN d.status='Pending' AND sf.expires_at IS NOT NULL THEN 0 ELSE 1 END, CASE WHEN d.status='Pending' THEN sf.expires_at END ASC, d.donation_time DESC, d.donation_id DESC
+       ORDER BY CASE WHEN d.status='Pending' AND (sf.expires_at IS NULL OR sf.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')) THEN 0
+          WHEN d.status='Accepted' AND d.pickup_status!='Completed' THEN 1 ELSE 2 END,
+          CASE WHEN d.status='Pending' THEN MIN(COALESCE(sf.expires_at,'9999'),COALESCE(d.deliver_by,'9999')) END ASC,
+          d.donation_time DESC, d.donation_id DESC
        LIMIT ? OFFSET ?`
     )
     .all(...params, limit, offset);
@@ -563,7 +554,7 @@ function findDonationById(donationId) {
   );
 }
 
-function respondToDonation({ donation_id, response, reason = null, matchCentreFn }) {
+function respondToDonation({ donation_id, response, reason = null }) {
   const conn = getDb();
   const tx = conn.transaction(() => {
     const donation = conn
@@ -590,6 +581,7 @@ function respondToDonation({ donation_id, response, reason = null, matchCentreFn
     const ts = nowIso();
 
     if (response === 'accept') {
+      if (donation.deliver_by && donation.deliver_by <= ts) throw new DataError(409,'REQUEST_CLOSED','The centre delivery window has closed.');
       if (donation.expires_at && donation.expires_at <= ts) throw new DataError(409,'FOOD_EXPIRED','Food is past its declared deadline and cannot be accepted.');
       const centre = conn
         .prepare('SELECT * FROM distribution_centre WHERE centre_id = ?')
@@ -619,6 +611,9 @@ function respondToDonation({ donation_id, response, reason = null, matchCentreFn
         .prepare('SELECT donation_id, status, pickup_status, responded_at FROM donation WHERE donation_id = ?')
         .get(donation_id);
 
+      replan(conn);
+      if (!conn.prepare("SELECT vehicle_id FROM donation WHERE donation_id=?").get(donation_id)?.vehicle_id)
+        throw new DataError(409,'PLAN_CHANGED','No feasible vehicle for this booking. Please refresh the queue.');
       return {
         donation: updated,
         next_donation: null,
@@ -642,8 +637,8 @@ function respondToDonation({ donation_id, response, reason = null, matchCentreFn
       )
       .get(donation_id);
 
-    const surplus = conn.prepare('SELECT * FROM surplus_food WHERE food_id=?').get(donation.food_id);
-    const nextDonations = allocateRemaining(conn, surplus, findCanteenById(donation.canteen_id));
+    // Preserve other live offers while redistributing the rejected portion.
+    const nextDonations = replan(conn,{preserve:true}).filter(d=>d.food_id===donation.food_id);
     return {donation: updated, next_donation: nextDonations[0] || null, next_donations: nextDonations,
       message: nextDonations.length ? 'Rejected; remaining meals re-offered to suitable centres.' : 'Rejected; no further eligible centre currently available.'};
   });
@@ -698,9 +693,24 @@ function updatePickupStatus({ donation_id, pickup_status }) {
 
     if (donation.expires_at && donation.expires_at <= nowIso()) throw new DataError(409,'FOOD_EXPIRED','Food is past its declared deadline. Do not continue distribution; contact the administrator.');
     const ts = nowIso();
+    if (donation.deliver_by && donation.deliver_by <= ts)
+      throw new DataError(409,'REQUEST_CLOSED','The delivery window has closed. Contact the administrator.');
+    if (pickup_status !== 'Completed') {
+      replan(conn);
+      if (!conn.prepare('SELECT vehicle_id FROM donation WHERE donation_id=?').get(donation_id).vehicle_id)
+        throw new DataError(409,'NO_ROUTE','No feasible vehicle. Check fleet availability and delivery deadlines.');
+    }
     conn
       .prepare('UPDATE donation SET pickup_status = ?, pickup_updated_at = ? WHERE donation_id = ?')
       .run(pickup_status, ts, donation_id);
+    replan(conn);
+    if (pickup_status === 'Collected') {
+      const {plan} = dispatch(conn, false);
+      const collected = conn.prepare("SELECT donation_id FROM donation WHERE vehicle_id=? AND pickup_status='Collected'")
+        .all(conn.prepare('SELECT vehicle_id FROM donation WHERE donation_id=?').get(donation_id).vehicle_id);
+      if (plan.issues.some(issue=>collected.some(row=>row.donation_id===issue.donation)))
+        throw new DataError(409,'LOAD_CONFLICT','Finish the current delivery before collecting this load.');
+    }
 
     return {
       donation_id: donation.donation_id,
@@ -753,12 +763,12 @@ module.exports = {
   updateUser,
   listCanteens,
   findCanteenById,
-  createCanteen,
-  updateCanteen,
+  createCanteen: withReplan(createCanteen),
+  updateCanteen: withReplan(updateCanteen),
   listCentres,
   findCentreById,
-  createCentre,
-  updateCentre,
+  createCentre: withReplan(createCentre),
+  updateCentre: withReplan(updateCentre),
   createSurplusWithDonation,
   listSurplus,
   listDonations,

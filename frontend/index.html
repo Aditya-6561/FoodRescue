@@ -1,25 +1,92 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FoodRescue | Surplus to sustenance</title><link rel="stylesheet" href="style.css">
-</head>
-<body data-page="index">
-<header class="site-header"><div class="container header-inner"><a class="brand" href="index.html"><span class="brand-mark">✿</span> FoodRescue</a><nav class="nav-actions"><a href="#roles">How it works</a><a class="btn btn-primary" href="login.html">Get started →</a><a class="btn btn-secondary hidden" id="nav-dashboard-link" href="dashboard.html">Dashboard</a></nav></div></header>
-<main class="container landing">
-  <section class="landing-hero">
-    <div class="hero-copy"><p class="eyebrow">FOOD REDISTRIBUTION · BENGALURU</p><h1>Good food.<br> <em>Better futures.</em></h1><p>Rescue surplus food from canteens and connect it with distribution centres. Every donation is matched, tracked and accounted for.</p><div class="hero-actions"><a class="btn btn-primary" href="login.html">Start redistributing →</a><a class="btn btn-secondary" href="#roles">How it works</a></div><div class="hero-note"><span>●</span> Capacity-aware matching &nbsp; · &nbsp; Pickup tracking</div></div>
-    <div class="hero-photo" role="img" aria-label="Fresh seasonal produce in a market"><div class="photo-label">Less waste. More meals.</div></div>
-  </section>
-  <section id="roles" class="landing-section"><div class="section-title"><p class="eyebrow">FROM KITCHEN TO COMMUNITY</p><h2>Four roles, one shared mission.</h2></div>
-    <div class="grid grid-4 process-grid">
-      <article class="card"><span class="role-icon">🍲</span><h3>Canteen staff</h3><p>Log surplus food, set its deadline and distribute meals across nearby centres.</p></article>
-      <article class="card"><span class="role-icon">🤲</span><h3>Distribution centres</h3><p>Manage available capacity and accept incoming food requests.</p></article>
-      <article class="card"><span class="role-icon">🚚</span><h3>Collection staff</h3><p>View pickup destinations and track each delivery to completion.</p></article>
-      <article class="card"><span class="role-icon">📊</span><h3>Administrators</h3><p>Monitor food rescued, delivered meals, centre capacity and donation history.</p></article>
-    </div>
-  </section>
-  <section class="mission"><div><p class="eyebrow">OUR IMPACT</p><h2>Make every meal count.</h2><p>Supporting Zero Hunger and Responsible Consumption by making surplus food visible, measurable and easier to redistribute.</p></div><a class="btn btn-light" href="login.html">Join the network →</a></section>
-</main>
-<footer class="footer">FoodRescue · Food Waste Logistics &amp; Redistribution · BMSIT&amp;M</footer><script src="script.js"></script>
-</body></html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>FoodRescue · Bengaluru food redistribution</title>
+    <link rel="icon" href="assets/mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="studio.css" />
+  </head>
+  <body data-page="index">
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/"><img src="assets/mark.svg" alt="" />FoodRescue</a>
+        <nav class="nav-actions">
+          <a class="optional" href="#roles">How it works</a><a href="lab.html">Route lab</a
+          ><a class="btn btn-primary" id="nav-dashboard-link" href="login.html">Sign in ↗</a>
+        </nav>
+      </div>
+    </header>
+    <main class="container home">
+      <section class="welcome">
+        <div>
+          <div class="tag"><i></i> Bengaluru food network</div>
+          <h1>Good food.<br />Right place.<br /><em>Just in time.</em></h1>
+          <p>
+            Find a home for surplus meals. Match kitchens with local centres and plan deliveries before the
+            food expires.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="lab.html">▶︎ &nbsp; Run a simulation</a
+            ><a class="btn btn-secondary" href="login.html">Open workspace ↗</a>
+          </div>
+        </div>
+        <div class="art">
+          <img
+            src="assets/rescue.svg"
+            alt="Illustrated green and orange food rescue van carrying fresh vegetables"
+          />
+          <a class="art-ticket" href="lab.html"
+            ><span class="ticket-check">✓</span
+            ><span><small>DEMO SCENARIO</small><b id="demo-number">Plan a rescue</b></span
+            ><span>↗</span></a
+          >
+        </div>
+      </section>
+      <section class="band">
+        <div>
+          <p class="eyebrow">THE ROUTE LAB</p>
+          <h2>Can you deliver every meal?</h2>
+          <p>
+            Take a van offline or shorten a deadline. See where the two plans send the same food, then watch
+            the vans move.
+          </p>
+        </div>
+        <a class="btn" href="lab.html">Try the challenge →</a>
+      </section>
+      <section class="landing-section" id="roles">
+        <p class="eyebrow">FROM KITCHEN TO COMMUNITY</p>
+        <h2>How a rescue works</h2>
+        <div class="grid grid-4 process-grid">
+          <article class="card">
+            <b>01</b>
+            <h3>Centres request meals</h3>
+            <p>Record how many people need food today, their dietary needs and when the meals must arrive.</p>
+          </article>
+          <article class="card">
+            <b>02</b>
+            <h3>Kitchens share food</h3>
+            <p>
+              Enter portions, weight and a safe delivery window. The planner sends offers to eligible centres.
+            </p>
+          </article>
+          <article class="card">
+            <b>03</b>
+            <h3>Drivers collect</h3>
+            <p>Follow a pickup order that fits the vans. Replan if a centre declines or a van breaks down.</p>
+          </article>
+          <article class="card">
+            <b>04</b>
+            <h3>Teams verify impact</h3>
+            <p>
+              Compare planned routes with the nearest-first approach and count meals after confirmed delivery.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+    <footer class="footer">FoodRescue &nbsp; · &nbsp; BMSIT&amp;M &nbsp; · &nbsp; Bengaluru</footer>
+    <script src="script.js"></script>
+  </body>
+</html>

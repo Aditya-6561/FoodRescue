@@ -1,12 +1,35 @@
-# FoodRescue — Food Waste Logistics Tracking and Redistribution System
+# FoodRescue — Intelligent Food Redistribution and Logistics Optimization
 
 **Live demo:** [Open FoodRescue](https://foodrescue-egc4.onrender.com/) (Render, free demo instance; first request may take a moment to wake up).
 
+[**Open the interactive Route Lab**](https://foodrescue-egc4.onrender.com/lab.html) · No account required. Change the fleet size, supply or delivery deadline, run both plans and watch the routes.
+
 **Course:** Software Engineering and Project Management (BCS501), BMSIT&M
 **Team:** Anirudh M S, Aditya Raj, Bhanu Prakash, Aditya Narayan
-**Stack:** HTML/CSS/JavaScript, Node.js + Express, SQLite, Leaflet, OSRM, Trello
+**Stack:** HTML/CSS/JavaScript, Node.js + Express, SQLite, Socket.IO, Leaflet, Chart.js, OSRM, Trello
 
 Based on the original collaborative [Food Waste Logistics project](https://github.com/anirudh221b/Food_waste_logistics). This repository adds the FoodRescue redesign and logistics upgrades while retaining the team attribution.
+
+## Demonstrate the optimizer
+
+1. Open **Route lab** and run the default scenario. Compare the two plans, select a metric to change the chart and press **Play** under the map. Expand **Meal assignments** to see which kitchen serves each centre.
+2. The first kitchen has vegetarian pulao. Its closest centre is also the only one that accepts chicken curry. Nearest-first fills that centre with pulao. The flow solver reserves space there for curry and finds other destinations for the pulao.
+3. Set the curry deadline to five minutes and run again. A delivery that cannot arrive in time disappears from both plans. Reset, choose one van, then compare the last delivery times.
+4. For the connected workflow, open different browser profiles or devices. Sign in as a centre, enter a daily request and keep **Offers** open. Submit a compatible batch from a canteen. Accept a proposal, then open **Fleet dispatch** as collection staff. Take the assigned van offline to see the new plan and bring it back online. Advance the pickup through Scheduled, Collected and Completed.
+5. As administrator, open **Compare plans** while the batch is open. After completion, **Impact** shows the measured delivery separately from projections. **Directions** still offers on-demand point-to-point road estimates.
+
+### Reproducible example
+
+The built-in fictional scenario has four kitchens, four centres and three vans. The following results come from running the two algorithms on those same inputs.
+
+| Metric | Nearest-first | Optimized |
+| --- | ---: | ---: |
+| Scheduled meals out of 340 | 250 | 340 |
+| Unplanned share | 26.5% | 0% |
+| Total estimated distance | 21.36 km | 24.67 km |
+| Last estimated delivery | 29 min | 26 min |
+
+This plan schedules 90 extra meals and uses 3.31 more kilometres. Other inputs can yield ties or different trade-offs. The simulation never writes to the donation database. Unplanned meals indicate a risk of waste. Only completed pickups count toward delivered totals.
 
 ## Problem statement
 
@@ -16,7 +39,7 @@ Large quantities of edible surplus food are discarded by institutional canteens 
 
 1. Provide secure, role-based access for canteen staff, distribution centre staff, collection staff and administrators.
 2. Capture surplus food details and estimate the number of meals using a configurable portion size.
-3. Allocate surplus food across nearby distribution centres according to distance and free capacity, reserving pending quantities.
+3. Allocate batches together using min-cost max-flow, then plan vehicle trips under load and time constraints.
 4. Create donation requests and let centres accept or reject them, offering the next suitable centre after a rejection.
 5. Track pickup status from pending through scheduling, collection and completion.
 6. Give administrators a single view of users, centres, donations and redistribution records.
@@ -26,9 +49,11 @@ Large quantities of edible surplus food are discarded by institutional canteens 
 
 ### In scope
 
-- Registration and login for all four roles.
+- Login for four roles and optional local registration for non-administrators.
 - Surplus food submission with validation, meal estimation and storage.
-- Distance- and capacity-based multi-centre allocation, with pending capacity reservations.
+- Daily NGO demand, beneficiary counts, priorities, diet, delivery cutoffs and available capacity.
+- Multi-batch min-cost max-flow followed by multi-vehicle pickup and delivery planning.
+- Session-authenticated Socket.IO updates, fleet controls, simulated movement and plan comparisons.
 - Preparation and consumption deadlines, expiry warnings, and blocked expired donation transitions.
 - Interactive logistics map (Leaflet/OpenStreetMap) with optional OSRM road routing.
 - Database-backed impact analytics and centre performance charts.
@@ -41,9 +66,9 @@ Large quantities of edible surplus food are discarded by institutional canteens 
 ### Out of scope
 
 - Real payments, monetary donations or accounting.
-- Email, SMS or push notifications. Requests appear on the centre dashboard and refresh by polling or manual refresh.
+- Email, SMS and background push notifications.
 - Native mobile applications.
-- Live vehicle GPS tracking or multi-vehicle route optimisation (on-demand road directions are supported).
+- Hardware GPS tracking, continuous traffic data and turn-by-turn navigation.
 - Multi-city or multi-tenant deployment.
 - Production-grade session storage, backups, monitoring and horizontal scaling.
 
@@ -53,6 +78,8 @@ Large quantities of edible surplus food are discarded by institutional canteens 
 |-------|------------|---------|
 | Frontend | HTML5, CSS3, vanilla JavaScript | Landing page, login/registration, role-based dashboard |
 | Backend | Node.js, Express | REST API, authentication, validation, business logic |
+| Planning | JavaScript min-cost max-flow and paired insertion | Match compatible meals and sequence trips |
+| Operations | Socket.IO, Leaflet and Chart.js | Refresh dashboards, replay routes and compare metrics |
 | Database | SQLite (`better-sqlite3`) | Persistent storage for users, canteens, surplus food, centres and donations |
 | Security | `bcryptjs`, `express-session` | Password hashing and session-based authentication |
 | Project tracking | Trello | Task board and progress tracking |
@@ -73,7 +100,7 @@ FoodRescue/
 └── package.json             # Project metadata and scripts
 ```
 
-The original phase-0 diagrams and course documentation are retained as historical design material. See the FoodRescue upgrade section for the implemented changes.
+The original phase-0 diagrams and course documentation are retained as historical design material. See the planning model below for the current implementation.
 
 ## Getting started
 
@@ -118,7 +145,7 @@ npm run dev
 | Phase 2 | Express API, routes, controllers and validation | Implemented; redistribution API smoke test passed |
 | Phase 3 | SQLite schema, persistence, integration testing and demo | Implemented; automated redistribution API test passed |
 
-Run `npm install` before `npm start` so Express, `better-sqlite3`, `bcryptjs`, and `express-session` are installed. On first start, `backend/server.js` automatically creates `database/food_waste.db`, applies `database/schema.sql`, and seeds canteens and centres. Demo accounts are seeded only when a local demo password is provided.
+Run `npm ci` before `npm start` so Express, `better-sqlite3`, `bcryptjs`, and `express-session` are installed. On first start, `backend/server.js` automatically creates `database/food_waste.db`, applies `database/schema.sql`, and seeds canteens and centres. Demo accounts are seeded only when a local demo password is provided.
 
 ## Local demo accounts
 
@@ -140,7 +167,7 @@ All newly created demo accounts share this locally configured password. No passw
 | Centre 3 — Sneha Food Bank | `centre3@foodrescue.local` |
 | Collection staff | `collection@foodrescue.local` |
 
-**Demo walkthrough:** Submit 75 kg of food with a 0.25 kg portion and a valid future declared deadline as the canteen user. On a fresh database, Annapurna receives 200 meals and Hope receives 100. Accept each allocation using the corresponding centre accounts, then use the collection staff account to mark each pickup Scheduled, Collected, and Completed. Finally, sign in as admin to see the impact dashboard.
+**Demo walkthrough:** Submit 75 kg of food with a 0.25 kg portion and a declared deadline at least an hour ahead for this fictional example as the canteen user. On a fresh database, Annapurna receives 200 meals and Hope receives 100. Accept each allocation using the corresponding centre accounts, then use the collection staff account to mark each pickup Scheduled, Collected, and Completed. Finally, sign in as admin to see the impact dashboard.
 
 When the local demo password is provided, accounts are inserted on startup only if their email does not already exist. They are hashed and are not overwritten on restart. Set `DEMO_ACCOUNTS=0` to skip non-administrator demo accounts; this does not remove previously seeded accounts. Hosted configuration requires a dedicated administrator secret and a different optional demo password.
 
@@ -164,32 +191,32 @@ When the local demo password is provided, accounts are inserted on startup only 
 
 The hosted server refuses to start without a strong session secret and administrator password. Its secure HTTPS session cookies, SQLite-backed session store, session rotation, registration restriction and basic login rate limiting have automated tests. Rate limiting is per instance; this is not a hardened public multi-user production service. Keep data fictional and evaluator access private.
 
-Run all integration tests: `npm exec -- node --test test/redistribution.test.js test/hosted.test.js` or `node --test test/redistribution.test.js test/hosted.test.js`.
+## Planning model
 
-## FoodRescue upgrade
+- **Demand.** Each centre can update its own request for the Bengaluru calendar day. A beneficiary corresponds to one meal. Today's accepted meals reduce unmet demand. The offered quantity is bounded by remaining demand and current capacity. A request of zero pauses offers. Centres without a daily request remain lower-priority standby destinations. Capacity must be replenished explicitly.
+- **Allocation.** The source connects to batches, batches connect to eligible centres and centres connect to the sink. Incompatible diets, declined destinations, missing coordinates and individually impossible windows remove edges. Vegan meals can meet vegetarian demand. Unspecified meals require an unrestricted centre. Successive shortest augmenting paths with reverse edges maximize eligible flow and then minimize weighted cost per meal. The cost uses hundredths of a kilometre, an urgency penalty of 0/5000/10000/15000, a decreasing unmet-demand penalty and a deadline term capped at 600. These are model weights.
+- **Routing.** The open vehicle routing heuristic tests paired pickup and drop insertions, simulates the whole load and timetable, and prefers short additional distances and lower completion times. It searches the last 14 stops on longer routes and caps each plan at 250 assignments. A second pass tries spare destinations for unpacked meals. This two-stage approach does not guarantee a globally optimal vehicle schedule.
+- **Comparison.** Nearest-first processes batches in entry order and appends trips to available vehicles. Both strategies share starting supply, dietary rules, centre limits, bookings, fleet, travel model and service times. Distance sums all legs, excluding a return journey. Delivery time is the last drop across vans. The model uses straight-line Haversine distance at 30 km/h plus two minutes per stop. The separate Directions view can request an OSRM road estimate.
+- **Replanning.** Supply, demand, network, fleet and pickup changes trigger transactional replanning. A minute timer checks open windows. Changed proposals get new IDs so an old click cannot accept a different quantity. Rejection immediately tries other destinations. Accepted loads keep their centre and size. Before collection a booking can change vans. A collected load stays with its van and the remaining trip is simulated from the kitchen. A vehicle failure without a feasible replacement is flagged for manual attention.
+- **Safety and impact.** Deadlines are declared by users and do not certify food safety. Expired food is blocked. Operators must reconcile expired accepted bookings and capacity manually. The impact dashboard counts only confirmed completions and uses a seven-day UTC chart. The simulation has no effect on these totals.
 
-- **UI:** food photography, responsive landing and sign-in pages, role workspaces and navigation.
-- **Allocation:** 75 kg at 0.25 kg per meal yields 300 estimated meals. With demo centre capacities of 200 and 150, the two closest receive offers for 200 and 100 meals respectively. Offers reserve capacity until response or expiry.
-- **Expiry:** the canteen enters preparation time and a declared consumption deadline. Pending requests are ordered by deadline; acceptance and advancing pickup after expiry are blocked. These are workflow controls, not a food safety certification. Existing records without deadlines remain visible as legacy records. Expired accepted offers require administrator capacity reconciliation.
-- **Logistics:** the map shows seeded demo canteens and centres. Road distance and estimated drive time come from the public OSRM service on demand; allocation still uses Haversine distance, not OSRM. The map and routing depend on internet access. If routing fails, the system labels the dashed line as straight-line and offers an external directions link. The sample locations are not verified real charity partners.
-- **Analytics:** delivered meal counts and proportional weight are counted only for completed allocations; the admin endpoint aggregates across all records. The seven-day chart uses UTC dates.
-- The schema upgrades existing SQLite databases automatically without deleting historic records.
+## Verification
 
-Run the integration test:
+Run `npm ci` and `npm test` from the repository root. The tests use isolated in-memory databases and temporary credentials. They cover role access, session security, allocation, residual paths, dietary eligibility, deadlines, route feasibility, fleet failure, notifications and delivered totals.
 
-```bash
-npm install
-node --test test/redistribution.test.js
-```
-
-The test uses an isolated in-memory database, not the live database. The landing photograph is sourced from [Unsplash](https://images.unsplash.com/photo-1542838132-92c53300491e) and is bundled locally.
+The sign-in photograph is sourced from [Unsplash](https://images.unsplash.com/photo-1542838132-92c53300491e). The landing illustration and mark are local SVGs. Fonts, Leaflet, Socket.IO and Chart.js are served from installed packages. Street tiles and OSRM directions need internet access. The route geometry and playback remain available on a grid without tiles.
 
 ## API overview
 
-The original contract is in [`documentation/api-contract.md`](documentation/api-contract.md); the current upgrade deltas are in [`documentation/foodrescue-upgrade.md`](documentation/foodrescue-upgrade.md).
+The earlier [API contract](documentation/api-contract.md) and [first upgrade notes](documentation/foodrescue-upgrade.md) are retained for the course history. The current planning endpoints are below.
 
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
+| GET | `/api/planning/lab?vans=3&window=22&meals=100` | Public synthetic comparison. Vans 1–3, deadline 5–90 min, pulao 10–200 meals |
+| GET | `/api/planning/demand` | Today's requests for admins and kitchens, own request for centres |
+| PUT | `/api/planning/demand` | Centre saves beneficiaries, preference, urgency and deadline |
+| GET | `/api/planning/dispatch` | Accepted routes, fleet and exceptions for collection and admin. Admin also receives both plans |
+| PUT | `/api/planning/vehicles/:id` | Collection and admin set availability. Admin can edit meal capacity |
 | POST | `/api/auth/register` | Register a user |
 | POST | `/api/auth/login` | Log in and create a session |
 | POST | `/api/auth/logout` | Log out |
@@ -212,11 +239,11 @@ The original contract is in [`documentation/api-contract.md`](documentation/api-
 The report left several gaps open. Phase 0 resolves them as follows; the full rationale is in [`documentation/decisions.md`](documentation/decisions.md).
 
 - **Canteens:** a small `canteen` table is added. `surplus_food.canteen_id` references it, and canteen staff can be linked to a canteen through `users.canteen_id`.
-- **Distance matching:** `canteen` and `distribution_centre` store `latitude` and `longitude`. Matching ranks centres by Haversine distance. If coordinates are missing, the system falls back to matching the text location and reports that the distance is unavailable.
+- **Distance matching:** `canteen` and `distribution_centre` store `latitude` and `longitude`. Coordinates are required for automated routing. Provide both when adding a new site.
 - **Donation status:** `Pending`, `Accepted`, `Rejected`.
 - **Pickup status:** `Pending`, `Scheduled`, `Collected`, `Completed`.
 - **Roles:** `canteen_staff`, `centre`, `collection_staff`, `admin`.
-- **Notifications:** no email or SMS. New requests appear on the centre dashboard, which refreshes by polling or manual refresh.
+- **Notifications:** Socket.IO sends change notices to signed-in dashboards. Each client fetches fresh data through its role-protected endpoints. Polling is a fallback.
 - **Portion size:** stored in `app_settings` as `portion_size_kg`, default `0.25` kg (250 g per meal), and editable by an administrator.
 - **Capacity:** `distribution_centre.capacity` is the number of meals the centre can currently accept. It is reduced when a donation is accepted. Pending requests reserve available capacity; accepted requests deduct their allocated quantity. A batch may be split among multiple centres; rejected quantities may be re-offered without double allocation.
 
@@ -235,7 +262,7 @@ For example, 10 kg of food with a 0.25 kg portion size gives `floor(10 / 0.25) =
 | Role | Main responsibilities |
 |------|-----------------------|
 | `canteen_staff` | Register/log in, submit surplus food, view estimated meals and the status of their donations |
-| `centre` | View incoming donation requests, accept or reject, keep available capacity up to date |
+| `centre` | Submit daily demand, review offers and maintain capacity |
 | `collection_staff` | View accepted donations and update pickup status |
 | `admin` | Manage users, canteens and centres; view all donations and redistribution records |
 
@@ -287,7 +314,7 @@ The system makes surplus food visible and measurable. Recording weights, estimat
 
 ## Limitations and honest reporting
 
-This is an academic project, not a production system. The automated redistribution API integration test passes; live browser rendering and external routing should be verified during the demonstration. Known limitations:
+This academic demo uses fictional locations. Vehicle positions are simulated. Check road conditions, actual arrival times and food safety separately before any real distribution.
 
 - Local development uses memory sessions; hosted mode uses SQLite session storage, so sessions survive restarts only if the database is on persistent storage.
 - Notifications are dashboard-based only.

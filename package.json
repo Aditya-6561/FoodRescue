@@ -6,7 +6,8 @@
   "type": "commonjs",
   "scripts": {
     "start": "node backend/server.js",
-    "dev": "nodemon backend/server.js"
+    "dev": "nodemon backend/server.js",
+    "test": "node --test test/*.test.js"
   },
   "keywords": [
     "food-waste",
@@ -21,13 +22,18 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^6.0.1",
+    "@fontsource-variable/manrope": "^6.0.0",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.2.0",
+    "chart.js": "^4.6.4",
     "express": "^5.3.0",
-    "express-session": "^1.19.0"
+    "express-session": "^1.19.0",
+    "leaflet": "^1.9.4",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.14",
+    "socket.io-client": "^4.8.4"
   }
 }
-

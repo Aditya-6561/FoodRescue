@@ -29,8 +29,7 @@ app.use((req,res,next) => {
 });
 
 app.use(express.json());
-app.use(
-  session({
+const sessionMiddleware = session({
     secret: sessionSecret || randomBytes(32).toString('hex'),
     ...(production ? {store:new SQLiteSessionStore()} : {}),
     resave: false,
@@ -41,8 +40,8 @@ app.use(
       sameSite: 'lax',
       maxAge: 24 * 60 * 60 * 1000,
     },
-  })
-);
+  });
+app.use(sessionMiddleware);
 
 // Hosted login throttling; bounded in-memory counters for the single demo instance.
 const attempts = new Map();
@@ -64,6 +63,18 @@ app.use('/api/auth/login', (req,res,next) => {
 });
 app.get('/health', (req,res) => res.status(200).json({status:'ok'}));
 
+// Notify clients only after successful commits and responses.
+app.use('/api', (req,res,next)=>{
+  if (['POST','PUT','DELETE'].includes(req.method)) {
+    const path=req.path;
+    const topic=path.includes('/vehicles/')?'fleet':path.includes('/demand')?'demand':
+      path.endsWith('/respond')?(req.body?.response==='reject'?'rejected':'accepted'):
+      path.endsWith('/pickup')?'pickup':path==='/surplus'?'surplus':path.startsWith('/auth/')?'session':'plan';
+    res.once('finish',()=>{if(res.statusCode<300) app.locals.notify?.(topic);});
+  }
+  next();
+});
+app.use('/api/planning', require('./routes/planningRoutes'));
 // API routes
 app.use('/api/auth', authRoutes);
 app.use('/api/surplus', surplusRoutes);
@@ -79,6 +90,11 @@ app.use('/api', (req, res) => {
 
 // Serve frontend static files
 const frontendDir = path.join(__dirname, '..', 'frontend');
+app.use('/vendor/leaflet', express.static(path.resolve(__dirname,'../node_modules/leaflet/dist')));
+app.get('/vendor/chart.js',(req,res)=>res.sendFile(path.resolve(__dirname,'../node_modules/chart.js/dist/chart.umd.min.js')));
+for(const family of ['manrope','dm-sans']) {
+  app.get('/vendor/'+family+'.woff2',(req,res)=>res.sendFile(path.resolve(__dirname,'../node_modules/@fontsource-variable/'+family+'/files/'+family+'-latin-wght-normal.woff2')));
+}
 app.use(express.static(frontendDir));
 
 // Central error-handling middleware
@@ -93,10 +109,13 @@ app.use((err, req, res, next) => {
   return sendError(res, 500, 'SERVER_ERROR', 'An unexpected server error occurred.');
 });
 
+app.createRealtimeServer=()=>require('./realtime')(app,sessionMiddleware);
+
 if (require.main === module) {
   try {
-    initDatabase();
-    app.listen(PORT, '0.0.0.0', () => {
+    const db=initDatabase();
+    db.transaction(()=>require('../database/planning').replan(db))();
+    app.createRealtimeServer().server.listen(PORT, '0.0.0.0', () => {
       console.log(`Food Waste Logistics server listening on http://localhost:${PORT}`);
     });
   } catch (err) {

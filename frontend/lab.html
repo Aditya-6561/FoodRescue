@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Route lab · FoodRescue</title>
+    <link rel="icon" href="assets/mark.svg" />
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="studio.css" />
+  </head>
+  <body data-page="lab">
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/"><img src="assets/mark.svg" alt="" />FoodRescue</a>
+        <nav class="nav-actions">
+          <a class="optional" href="/">Home</a
+          ><a class="btn btn-primary" href="dashboard.html">Workspace ↗</a>
+        </nav>
+      </div>
+    </header>
+    <main class="container lab">
+      <div class="lab-heading">
+        <div>
+          <p class="eyebrow">BENGALURU &nbsp; / &nbsp; INTERACTIVE SIMULATION</p>
+          <h1>Route lab</h1>
+        </div>
+        <p>
+          Four kitchens. Four centres. A tight deadline for the chicken curry. Can you get every meal to a
+          compatible centre?
+        </p>
+      </div>
+      <form id="scenario" class="controls">
+        <label
+          >Available vans<select name="vans">
+            <option value="3">3 vans</option>
+            <option value="2">2 vans</option>
+            <option value="1">1 van</option>
+          </select></label
+        >
+        <label
+          >Chicken curry deadline <output for="window"></output
+          ><input id="window" name="window" type="range" min="5" max="90" value="22"
+        /></label>
+        <label
+          >Vegetable pulao <output for="meals"></output
+          ><input id="meals" name="meals" type="range" min="10" max="200" step="10" value="100"
+        /></label>
+        <div class="inline-actions">
+          <button class="btn bright" type="submit">Run both plans →</button
+          ><button class="reset" type="reset">Reset</button>
+        </div>
+      </form>
+      <div id="lab-status" role="status"></div>
+      <div id="results"></div>
+      <details class="card">
+        <summary>How does the optimizer decide?</summary>
+        <p>
+          Nearest-first takes batches in entry order and appends trips. The optimizer considers all batches
+          together. Min-cost max-flow maximizes compatible meals, weighting distance, urgency, unmet demand
+          and deadline. A routing heuristic tries pickup and delivery positions in each van and checks the
+          full load and schedule after each change.
+        </p>
+        <p>
+          The sample includes just one centre that accepts chicken. A nearby vegetarian dish can take its
+          place if assigned first. Try a five-minute deadline to see what happens when neither plan can
+          deliver the curry in time.
+        </p>
+        <p>
+          Both plans use straight-line distances at 30 km/h and two minutes per stop. Routes start at the hub
+          and finish at the last drop. All locations and meals in this simulation are fictional. Your changes
+          never touch live donations.
+        </p>
+      </details>
+    </main>
+    <script src="/vendor/leaflet/leaflet.js"></script>
+    <script src="/vendor/chart.js"></script>
+    <script src="script.js"></script>
+    <script src="studio.js"></script>
+  </body>
+</html>
